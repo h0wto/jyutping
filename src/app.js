@@ -111,6 +111,7 @@ function renderHome() {
         <span class="count">★ ${got}/${u.levels.length * 3}</span>
       </button>
       <div class="route">${stops}</div>
+      ${u.id === 'u6' ? '<a class="btn ghost drill-link" href="./practice-06.html">06 专项练习 · 先听收尾</a>' : ''}
     </section>`;
   }).join('');
 
@@ -132,6 +133,7 @@ function renderHome() {
       <button class="link" data-go="discard">放弃这一局</button></div>` : ''}
     <div class="cta"><button class="btn ${run ? 'ghost' : ''}" data-go="daily">开始今日练习 <small>· ${esc(next.unit.title)} 第 ${levelNo(next)} 关</small></button></div>
     <p class="cta-sub">${due ? `另有 ${due} 个错字到期复习，会混在这局里` : '每局约 5 分钟 · 打完一个音节按空格'}</p>
+    <a class="btn ghost drill-link" href="./practice-06.html">06 专项练习 <small>收尾辨音 · 易错韵母 →</small></a>
     <details class="rubric" ${state.settings.rubricClosed ? '' : 'open'}>
       <summary>⭐ 评分标准：星星怎么拿？</summary>
       <ul>

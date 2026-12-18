@@ -24,7 +24,7 @@ export const TRAPS = {
   },
   'oe-eo': {
     title: '粤拼没有 io / ue，用 oe / eo',
-    body: '长音写 oe（香 hoeng、靴 hoe），短音写 eo（出 ceot、春 ceon），「水」这类写 eoi。',
+    body: '这组音先听收尾：直接收写 oe（靴），舌根收写 oeng（香）或 oek（腳）。舌尖收写 eon（春）或 eot（出），滑向 i 写 eoi（水）。',
     examples: [['香', 'hoeng'], ['靴', 'hoe'], ['出', 'ceot'], ['水', 'seoi']],
     detect: (t, a) => /oe|eo/.test(a) && !/oe|eo/.test(t) && codaOf(t) === codaOf(a),
     detectSwap: (t, a) => (a.includes('oe') && t.replace('eo', 'oe') === a) || (a.includes('eo') && t.replace('oe', 'eo') === a),

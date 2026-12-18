@@ -1,8 +1,11 @@
 // 离线缓存。发布新版时改 VERSION，旧缓存会被清掉。
-const VERSION = 'v4';
+const VERSION = 'v5';
 const FILES = [
   './',
   'index.html',
+  'practice-06.html',
+  'src/practice.js',
+  'src/core/practice.js',
   'styles.css',
   'manifest.webmanifest',
   'icons/icon.svg',
