@@ -37,6 +37,9 @@ export function parse(syl) {
   if (syl === 'm' || syl === 'ng') return { initial: '', final: syl, vowel: syl, coda: '' };
   const initial = INITIALS.find((i) => syl.startsWith(i) && syl.length > i.length && /[aeiouy]/.test(syl[i.length])) ?? '';
   const final = syl.slice(initial.length);
+  // 按普通话习惯打的声母（yat、zhi、xin）：拆出来，免得连韵母也被当成打错
+  const pinyin = !initial && !FINALS.has(final) && syl.match(/^(zh|ch|sh|[yxqrv])(?=[aeiou])/)?.[0];
+  if (pinyin) return { ...parse(syl.slice(pinyin.length)), initial: pinyin };
   let coda = (final.match(/(ng|[mnptk])$/) ?? [''])[0];
   let vowel = final.slice(0, final.length - coda.length);
   // 复韵母：ai、au、ei、eoi、iu、oi、ou、ui……最后的 i / u 当韵尾

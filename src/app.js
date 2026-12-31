@@ -1,17 +1,24 @@
 import { UNITS } from './data/units.js';
+import { TOPICS } from './data/sentences.js';
 import { TRAPS } from './core/traps.js';
-import { diagnose, buildExamples } from './core/hint.js';
+import { diagnose, buildExamples, parse } from './core/hint.js';
 import { createSession, submit, summary, current, progress, toItem, isDone } from './core/session.js';
 import {
   emptyState, applyResult, streak, dayKey, addDays, isUnlocked, nextLevel, dueReviews, flatLevels, DAILY_GOAL_XP,
   migrate, mastery, itemsToPractice, TWO_STAR,
 } from './core/progress.js';
+import {
+  allLines, pickLines, weakFinals, applyFlow, flowProgress, finalsOf, toLine, flowPrefs, roundLimit, roundSize, ROUNDS,
+} from './core/flow.js';
+import { playFlow, renderFlowResult, renderFlowSetup } from './ui/flow-view.js';
+import { createScene } from './ui/scene.js';
 import { sfx, unlockAudio, setSound, speak, confetti, vibrate } from './ui/fx.js';
 
 const STORE_KEY = 'jyutping-daily:v1';
 const app = document.getElementById('app');
 const LEVELS = flatLevels(UNITS);
 const EXAMPLES = buildExamples(UNITS);
+const LINES = allLines(TOPICS);
 
 // ---------- 存档 ----------
 function load() {
@@ -42,6 +49,7 @@ function clearRun() {
   try { localStorage.removeItem(RUN_KEY); } catch {}
 }
 function resumeRun(run) {
+  if (run.kind === 'flow') return startFlow(run);
   play({ items: run.items, mode: run.mode, level: LEVELS.find((l) => l.id === run.levelId) ?? null, resume: run });
 }
 setSound(state.settings.sound);
@@ -52,6 +60,8 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const pick = (arr) => arr[(Math.random() * arr.length) | 0];
 const starText = (n, max = 3) => `${'<b>★</b>'.repeat(n)}${'★'.repeat(max - n)}`;
 const levelNo = (lv) => lv.unit.levels.findIndex((l) => l.id === lv.id) + 1;
+// 最常打错的两个韵母，用来告诉用户这局为什么选这些句子
+const topWeak = () => Object.entries(weakFinals(state)).filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([f]) => f);
 const totalStars = () => Object.values(state.stars).reduce((a, b) => a + b, 0);
 
 const PRAISE = ['好嘢！', '正！', '叻！', '啱晒！', '得咗！', '犀利！'];
@@ -79,7 +89,8 @@ function ring(xp) {
 }
 
 // ---------- 首页 ----------
-function renderHome() {
+// toRoute：刚打完关卡回来，停在路线图的当前关；其余情况从顶部看起
+function renderHome(toRoute = false) {
   const today = dayKey();
   const xpToday = state.xpByDay[today] ?? 0;
   const st = streak(state, today);
@@ -87,6 +98,10 @@ function renderHome() {
   const due = dueReviews(state, today, 99).length;
   const run = loadRun();
   const runLevel = run?.levelId ? LEVELS.find((l) => l.id === run.levelId) : null;
+  const runText = !run ? '' : run.kind === 'flow' ? `整句连打 · ${Math.round(flowProgress(run.s) * 100)}%`
+    : `${runLevel ? `${esc(runLevel.unit.title)} 第 ${levelNo(runLevel)} 关` : '复习'} · ${Math.round(progress(run.s) * run.s.total)}/${run.s.total}`;
+  const weak = topWeak();
+  const prefs = flowPrefs(state);
   const week = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
   const wd = ['日', '一', '二', '三', '四', '五', '六'];
 
@@ -129,10 +144,19 @@ function renderHome() {
         <div class="week">${week.map((d) => `<i class="${state.xpByDay[d] ? 'done' : ''} ${d === today ? 'today-mark' : ''}">${wd[new Date(d + 'T00:00').getDay()]}</i>`).join('')}</div>
       </div>
     </div>
-    ${run ? `<div class="cta"><button class="btn" data-go="resume">继续上次 <small>· ${runLevel ? `${esc(runLevel.unit.title)} 第 ${levelNo(runLevel)} 关` : '复习'} · ${Math.round(progress(run.s) * run.s.total)}/${run.s.total}</small></button>
+    ${run ? `<div class="cta"><button class="btn" data-go="resume">继续上次 <small>· ${runText}</small></button>
       <button class="link" data-go="discard">放弃这一局</button></div>` : ''}
     <div class="cta"><button class="btn ${run ? 'ghost' : ''}" data-go="daily">开始今日练习 <small>· ${esc(next.unit.title)} 第 ${levelNo(next)} 关</small></button></div>
     <p class="cta-sub">${due ? `另有 ${due} 个错字到期复习，会混在这局里` : '每局约 5 分钟 · 打完一个音节按空格'}</p>
+    <section class="flow-card">
+      <div class="ride-scene"></div>
+      <div class="flow-body">
+        <h2>整句连打</h2>
+        <p>${flowLabel(prefs)}</p>
+        <p class="flow-meta">${prefs.source === 'auto' && weak.length ? `这局多练你常错的 ${weak.map((f) => `<code>-${esc(f)}</code>`).join(' ')}` : `已练过 ${LINES.filter((l) => state.flow[l.id]).length}/${LINES.length} 句`}${state.flowBest ? ` · 最快 ${state.flowBest} 音节/分钟` : ''}</p>
+        <div class="flow-actions"><button class="btn" data-go="flow">开始</button><button class="btn ghost" data-go="flow-setup">改练法</button></div>
+      </div>
+    </section>
     <a class="btn ghost drill-link" href="./practice-06.html">06 专项练习 <small>收尾辨音 · 易错韵母 →</small></a>
     <details class="rubric" ${state.settings.rubricClosed ? '' : 'open'}>
       <summary>⭐ 评分标准：星星怎么拿？</summary>
@@ -151,6 +175,9 @@ function renderHome() {
     </div>`;
 
   app.querySelector('[data-go="daily"]').onclick = () => startLevel(next, true);
+  createScene(app.querySelector('.ride-scene')).sign('連打');
+  app.querySelector('[data-go="flow"]').onclick = () => startFlow();
+  app.querySelector('[data-go="flow-setup"]').onclick = openFlowSetup;
   app.querySelector('[data-go="review"]')?.addEventListener('click', startReview);
   app.querySelector('.rubric').addEventListener('toggle', (e) => {
     state.settings.rubricClosed = !e.target.open;
@@ -166,7 +193,7 @@ function renderHome() {
     if (u.trap) renderIntro(u, null);
   }));
   const cur = app.querySelector('.stop.current');
-  if (cur) cur.scrollIntoView({ block: 'center' });
+  if (cur && toRoute === true) cur.scrollIntoView({ block: 'center' });
   else scrollTo(0, 0);
 }
 
@@ -203,6 +230,63 @@ function startReview() {
   play({ items: dueReviews(state, dayKey(), 20), mode: 'type', level: null });
 }
 
+// ---------- 整句连打 ----------
+const HINT_NAMES = { stuck: '卡住先提示', show: '跟住打', off: '唔提示' };
+function flowLabel(p) {
+  const what = p.source === 'text' ? '自订文字' : p.source === 'finals' ? `专练 ${p.finals.map((f) => `-${esc(f)}`).join(' ')}` : '日常口语句';
+  return `${what} · ${ROUNDS.find(([id]) => id === p.round)[1]} · ${HINT_NAMES[p.hint]}`;
+}
+
+function flowLines(p) {
+  if (p.source === 'text' && p.items?.length) return p.items.map((it) => toLine(it, '自订', { custom: true }));
+  return pickLines(state, LINES, { size: roundSize(p.round), focus: p.source === 'finals' ? p.finals : [] });
+}
+
+function startFlow(resume = null) {
+  unlockAudio();
+  const prefs = flowPrefs(state);
+  playFlow(resume ? resume.s.lines : flowLines(prefs), {
+    app,
+    resume,
+    prefs,
+    limitMs: roundLimit(prefs.round),
+    settings: state.settings,
+    examples: EXAMPLES,
+    onPersist: saveRun,
+    onQuit: renderHome,
+    onConfusion(pair) {
+      state.confusions[pair] = (state.confusions[pair] ?? 0) + 1;
+      save();
+      return state.confusions[pair];
+    },
+    onFinish({ sum, trapHits }) {
+      const res = applyFlow(state, sum, trapHits);
+      state = res.state;
+      save();
+      clearRun();
+      const weak = prefs.source === 'auto' ? topWeak() : [];
+      renderFlowResult({ app, sum, gained: res.gained, weak, onAgain: () => startFlow(), onSetup: openFlowSetup, onHome: renderHome });
+      if ((sum.total && !sum.missed.length) || res.gained.goalReached) setTimeout(() => confetti(90), 400);
+    },
+  });
+}
+
+function openFlowSetup() {
+  const miss = weakFinals(state);
+  const count = {};
+  const sentenceEg = (f) => LINES.flatMap((l) => l.chars).find((c) => parse(c.syl).final === f)?.ch ?? '';
+  for (const l of LINES) for (const f of finalsOf(l)) count[f] = (count[f] ?? 0) + 1;
+  const finals = Object.keys(count).sort().map((final) => ({ final, miss: miss[final] ?? 0, eg: EXAMPLES[final]?.[0]?.[0] ?? sentenceEg(final) }));
+  renderFlowSetup({
+    app,
+    prefs: flowPrefs(state),
+    finals,
+    onSave(p) { state.settings.flow = { ...p }; save(); },
+    onStart: () => startFlow(),
+    onHome: renderHome,
+  });
+}
+
 // ---------- 练习 ----------
 function play({ items, mode, level, resume = null }) {
   const s = resume ? resume.s : createSession(items, { mode });
@@ -236,7 +320,7 @@ function play({ items, mode, level, resume = null }) {
   const barFill = app.querySelector('.bar i');
   const comboEl = app.querySelector('.combo');
   // 退出不丢进度，首页会出现「继续上次」。
-  app.querySelector('[data-quit]').onclick = () => { input.blur(); renderHome(); };
+  app.querySelector('[data-quit]').onclick = () => { input.blur(); renderHome(true); };
 
   let input;
   if (mode === 'ime') {
@@ -451,7 +535,7 @@ function renderResult({ sum, gained, level, items }) {
 
   app.querySelector('[data-next]')?.addEventListener('click', () => startLevel(nextLv, true));
   app.querySelector('[data-again]')?.addEventListener('click', () => startLevel(level, false));
-  app.querySelector('[data-home]').onclick = renderHome;
+  app.querySelector('[data-home]').onclick = () => renderHome(true);
   scrollTo(0, 0);
 }
 
@@ -488,6 +572,7 @@ function renderSettings() {
     <div class="page-head"><button class="icon-btn" data-back>←</button><h2>设置</h2></div>
     ${rows.map(([k, t, d]) => `<div class="setting"><div><b>${t}</b><p>${d}</p></div><button class="switch" role="switch" aria-checked="${state.settings[k]}" data-k="${k}" aria-label="${t}"></button></div>`).join('')}
     <p class="fine">装到主屏幕：用 Safari 打开 → 分享 → 「添加到主屏幕」，之后离线也能用。<br>
+    自订文字的读音来自 <a href="https://github.com/rime/rime-cantonese">rime-cantonese</a>（CC BY 4.0），简繁对照来自 <a href="https://github.com/BYVoid/OpenCC">OpenCC</a>（Apache-2.0）。<br>
     进度存在这部手机里。注意：Safari 网页和主屏幕图标的进度是<b>分开</b>的，建议固定只用主屏幕图标打开。<br>
     打字前先在 设置 → 通用 → 键盘 → 键盘 → 添加新键盘 里加上「粵語（香港）」的「粵拼 — 全鍵盤」，实战关要用。</p>
     <button class="btn red" data-reset style="margin-top:20px">清空所有进度</button>`;
