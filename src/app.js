@@ -147,7 +147,7 @@ function renderHome(toRoute = false) {
     ${run ? `<div class="cta"><button class="btn" data-go="resume">继续上次 <small>· ${runText}</small></button>
       <button class="link" data-go="discard">放弃这一局</button></div>` : ''}
     <div class="cta"><button class="btn ${run ? 'ghost' : ''}" data-go="daily">开始今日练习 <small>· ${esc(next.unit.title)} 第 ${levelNo(next)} 关</small></button></div>
-    <p class="cta-sub">${due ? `另有 ${due} 个错字到期复习，会混在这局里` : '每局约 5 分钟 · 打完一个音节按空格'}</p>
+    <p class="cta-sub">${due ? `另有 ${due} 个错字到期复习，会混在这局里` : '每局约 2 分钟 · 打完一个音节按空格'}</p>
     <section class="flow-card">
       <div class="ride-scene"></div>
       <div class="flow-body">
