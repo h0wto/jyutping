@@ -20,6 +20,8 @@ export function emptyState() {
     seenTraps: [],    // 已经弹过的陷阱卡
     trapHits: {},     // trapId -> 次数
     confusions: {},   // '打的韵母>正确韵母' -> 次数，例如 'ei>ai'
+    flow: {},         // 整句连打：sentenceId -> { day, miss }，上次哪天打的、错了几个音节
+    flowBest: 0,      // 整句连打的最快速度（音节/分钟）
     settings: { lengthHint: false, sound: true, speak: false, rubricClosed: false },
   };
 }

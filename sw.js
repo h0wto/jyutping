@@ -1,5 +1,5 @@
 // 离线缓存。发布新版时改 VERSION，旧缓存会被清掉。
-const VERSION = 'v5';
+const VERSION = 'v6';
 const FILES = [
   './',
   'index.html',
@@ -14,11 +14,17 @@ const FILES = [
   'icons/icon-512.png',
   'src/app.js',
   'src/data/units.js',
+  'src/data/sentences.js',
+  'src/data/lexicon.js',
   'src/core/traps.js',
   'src/core/session.js',
   'src/core/progress.js',
   'src/core/hint.js',
+  'src/core/flow.js',
+  'src/core/text.js',
   'src/ui/fx.js',
+  'src/ui/flow-view.js',
+  'src/ui/scene.js',
 ];
 
 self.addEventListener('install', (e) => {
