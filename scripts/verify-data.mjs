@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 对照 rime-cantonese 字表/词表核对 src/data/units.js 里的粤拼。
+// 对照 rime-cantonese 字表/词表核对 src/data/units.js 和 sentences.js 里的粤拼。
 // 用法：node scripts/verify-data.mjs [chars.dict.yaml] [words.dict.yaml] [phrase.dict.yaml]
 // 零依赖，Node >= 18（ESM）。任何 error 都会让进程以非 0 退出。
 
@@ -59,6 +59,20 @@ const words = readDict(wordsPath);
 const phrase = existsSync(phrasePath) ? readDict(phrasePath) : null;
 
 const { UNITS } = await import(pathToFileURL(resolve(root, 'src/data/units.js')).href);
+const { TOPICS } = await import(pathToFileURL(resolve(root, 'src/data/sentences.js')).href);
+
+// 句子按词拆开，和单词用同一套规则核对。
+const sentenceUnits = TOPICS.map((t) => ({
+  id: t.id,
+  title: `整句·${t.title}`,
+  levels: t.items.map(([id, zh, jp]) => {
+    const syls = jp.split(' ');
+    let at = 0;
+    const items = zh.split(' ').map((w) => [w, syls.slice(at, (at += Array.from(w).length)).join(' ')]);
+    if (at !== syls.length) items.push([zh, jp]); // 字数对不上，交给下面报错
+    return { id, items };
+  }),
+}));
 
 // ---------- 核对 ----------
 const errors = [];
@@ -71,7 +85,8 @@ let wordsUnverified = 0;
 
 const splitChars = (s) => Array.from(s);
 
-for (const unit of UNITS) {
+for (const unit of [...UNITS, ...sentenceUnits]) {
+  const sentence = sentenceUnits.includes(unit);
   let unitCount = 0;
   for (const level of unit.levels) {
     for (const item of level.items) {
@@ -121,6 +136,7 @@ for (const unit of UNITS) {
         }
       }
       const key = `${zh}|${jp}`;
+      if (sentence) continue; // 句子之间词语重复是正常的
       if (seen.has(key)) warnings.push(`${tag}: 重复条目（首次出现在 ${seen.get(key)}）`);
       else seen.set(key, where);
     }
