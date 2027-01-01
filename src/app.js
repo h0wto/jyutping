@@ -231,7 +231,7 @@ function startReview() {
 }
 
 // ---------- 整句连打 ----------
-const HINT_NAMES = { stuck: '卡住先提示', show: '跟住打', off: '唔提示' };
+const HINT_NAMES = { stuck: '卡住先提示', show: '字上注音', off: '唔提示' };
 function flowLabel(p) {
   const what = p.source === 'text' ? '自订文字' : p.source === 'finals' ? `专练 ${p.finals.map((f) => `-${esc(f)}`).join(' ')}` : '日常口语句';
   return `${what} · ${ROUNDS.find(([id]) => id === p.round)[1]} · ${HINT_NAMES[p.hint]}`;

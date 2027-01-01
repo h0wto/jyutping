@@ -26,6 +26,7 @@ export function playFlow(lines, ctx) {
   let typedLen = 0;   // 上一次画的字母数，用来只给新字母加动画
   let stuckTimer = 0;
   let clock = 0;
+  let slipTimer = 0;
 
   const persist = () => {
     if (!flowDone(s)) ctx.onPersist({ kind: 'flow', levelId: null, s, trapHits, elapsed: s.started ? Date.now() - s.startedAt : 0, savedAt: Date.now() });
@@ -85,11 +86,12 @@ export function playFlow(lines, ctx) {
       const at = i;
       i += 1;
       const { syl } = line.chars[at];
-      const now = at === s.at ? letters(fx) : { cls: at < s.at ? 'ok' : '', html: at < s.at ? esc(syl) : '' };
+      const now = at === s.at ? letters(fx) : at < s.at ? { cls: 'ok', html: esc(syl) }
+        : s.hint === 'show' ? { cls: 'ruby', html: esc(syl) } : { cls: 'blank', html: '' };
       const dots = ctx.settings.lengthHint && at >= s.at && !ghost
         ? `<span class="dots">${[...syl].map((_, k) => `<i class="${at === s.at && k < input.value.length ? 'on' : ''}"></i>`).join('')}</span>` : '';
       const state = at === s.at ? 'here' : at < s.at ? 'past' : '';
-      return `<div class="col ${state} ${fx.stamp === at ? 'stamp' : ''}"><div class="han">${esc(ch)}</div><div class="slot ${now.cls}">${now.html}${dots}</div></div>`;
+      return `<div class="col ${state} ${fx.stamp === at ? 'stamp' : ''}"><div class="slot ${now.cls}">${now.html}${dots}</div><div class="han">${esc(ch)}</div></div>`;
     }).join('')}</div>`).join('');
 
     if (fx.enter) {
@@ -162,6 +164,9 @@ export function playFlow(lines, ctx) {
     if (ev.trap) trapHits.push(ev.trap);
     slip = ev.parts;
     typedLen = 0;
+    clearTimeout(slipTimer);
+    // 注音模式：红色停一下就换回正确注音，方便照着重打
+    if (s.hint === 'show') slipTimer = setTimeout(() => { if (slip && input.isConnected && !flowDone(s)) { slip = null; draw(); } }, 900);
     const d = diagnose(ev.typed, ev.answer, ctx.examples, ev.ch);
     const times = ev.type === 'wrong' && d.pair ? ctx.onConfusion(d.pair) : 0;
     const rule = ev.trap ? `<p class="rule-line">${esc(TRAPS[ev.trap].title)}</p>` : '';
@@ -276,7 +281,7 @@ export function renderFlowResult({ app, sum, gained, weak, onAgain, onSetup, onH
 export function renderFlowSetup({ app, prefs: saved, finals, onSave, onStart, onHome }) {
   const p = { ...saved, finals: [...saved.finals] };
   const seg = (key, opts) => `<div class="seg" role="radiogroup">${opts.map(([v, t]) => `<button role="radio" aria-checked="${p[key] === v}" data-seg="${key}" data-v="${v}">${t}</button>`).join('')}</div>`;
-  const HINTS = { stuck: '停低几秒，先淡淡出声母，再出全部。睇过提示嘅词会补考。', show: '答案一直淡色显示，照住打，错一个字母即刻变红。', off: '连错两次先会出答案。' };
+  const HINTS = { stuck: '停低几秒，先淡淡出声母，再出全部。睇过提示嘅词会补考。', show: '每个字上面都有粤拼，照住打，错一个字母即刻变红。', off: '连错两次先会出答案。' };
 
   function draw() {
     app.innerHTML = `
@@ -286,7 +291,7 @@ export function renderFlowSetup({ app, prefs: saved, finals, onSave, onStart, on
         ${p.source === 'finals' ? `<p class="fine">最多拣 4 个。红色数字系你打错过嘅次数。</p><div class="finals">${finals.map((f) => `<button aria-pressed="${p.finals.includes(f.final)}" data-final="${f.final}"><b>-${f.final}</b><span>${esc(f.eg)}</span>${f.miss ? `<em>${f.miss}</em>` : ''}</button>`).join('')}</div>` : ''}
         ${p.source === 'text' ? `<textarea rows="5" placeholder="贴一段中文，简体繁体都得" aria-label="自订文字">${esc(p.text)}</textarea><p class="fine text-info">读音由字典自动标注，多音字可能有误，所以打错嘅词唔会写入错题本。</p>` : ''}</div>
       <div class="opt"><h3>一局几长</h3>${seg('round', ROUNDS)}${p.source === 'text' ? '<p class="fine">自订文字拣句数时，会由头打到尾。</p>' : ''}</div>
-      <div class="opt"><h3>粤拼提示</h3>${seg('hint', [['stuck', '卡住先出'], ['show', '跟住打'], ['off', '唔提示']])}<p class="fine">${HINTS[p.hint]}</p></div>
+      <div class="opt"><h3>粤拼提示</h3>${seg('hint', [['show', '字上注音'], ['stuck', '卡住先出'], ['off', '唔提示']])}<p class="fine">${HINTS[p.hint]}</p></div>
       <div class="opt"><h3>朗读</h3>${seg('voice', [['off', '唔读'], ['word', '逐个词'], ['line', '整句']])}</div>
       <p class="fine err" role="alert"></p>
       <button class="btn" data-start>开始</button>`;
