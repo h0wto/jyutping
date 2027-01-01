@@ -248,12 +248,15 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .line.enter { animation: line-in .28s .07s cubic-bezier(.2,.8,.2,1) backwards; }
 .line.leave { position: absolute; inset: 0 0 auto; animation: line-out .18s ease-in forwards; }
 .word { display: flex; gap: 4px; }
-.ride-panel .col { gap: 4px; }
-.ride-panel .han { font-size: 34px; color: var(--ink-soft); transform-origin: 50% 100%; transition: color .15s; }
+.ride-panel .col { gap: 5px; }
+.ride-panel .han { font-size: 34px; color: var(--ink-soft); transform-origin: 50% 0; transition: color .15s; }
 .ride-panel .here .han { color: var(--ink); transform: scale(1.12); }
 .ride-panel .past .han { color: var(--green); }
 .ride-panel .slot { min-width: 50px; height: 32px; padding: 0 4px; border-radius: 8px; font-size: 16px; letter-spacing: 0; }
 .ride-panel .slot.active::after { content: none; }
+.ride-panel .slot.active { box-shadow: none; border-color: var(--green); }
+.ride-panel .slot.ruby { background: none; border-color: transparent; font-weight: 500; }
+.ride-panel .slot.blank { background: none; border-color: transparent; border-bottom-color: var(--line); border-radius: 0; }
 .ride-panel .slot.ok { animation: none; background: none; border-color: transparent; }
 .ride-panel .slot.bad { animation: none; }
 .ride-panel .slot.shake { animation: shake .35s; }

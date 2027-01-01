@@ -5,7 +5,7 @@ import { emptyState } from '../src/core/progress.js';
 import { parse, diagnose } from '../src/core/hint.js';
 import { textToItems, toTraditional } from '../src/core/text.js';
 import {
-  toLine, allLines, pickLines, createFlow, submitFlow, flowDone, flowSummary, applyFlow, compareParts, currentLine, flowProgress, markHinted, timeLeft, endFlow, finalsOf,
+  toLine, allLines, pickLines, createFlow, submitFlow, flowDone, flowSummary, applyFlow, compareParts, currentLine, flowProgress, markHinted, timeLeft, endFlow, finalsOf, flowPrefs,
 } from '../src/core/flow.js';
 
 const A = ['a', '我 聽日 返工', 'ngo ting jat faan gung'];
@@ -128,4 +128,12 @@ test('自订文字：简体转繁体，按标点断句，多音字按词取音�
   assert.deepEqual(state.review, {});
   assert.deepEqual(state.flow, {});
   assert.ok(state.xpByDay['2026-01-02'] > 0);
+});
+
+test('练法设置：默认字上注音，旧设置升级一次，之后自己改的会保留', () => {
+  const withFlow = (flow) => ({ settings: { flow } });
+  assert.equal(flowPrefs(withFlow(undefined)).hint, 'show');
+  const up = flowPrefs(withFlow({ hint: 'stuck', round: 't60' }));
+  assert.deepEqual([up.hint, up.round], ['show', 't60']);
+  assert.equal(flowPrefs(withFlow({ ...up, hint: 'off' })).hint, 'off');
 });

@@ -8,14 +8,20 @@ import { addDays, dayKey, streak, DAILY_GOAL_XP } from './progress.js';
 // 回合设置，存在 state.settings.flow 里，下次开局直接沿用
 export const DEFAULT_PREFS = {
   round: 'n8',      // n5 / n8 / n15 = 固定句数；t60 / t180 = 限时秒数
-  hint: 'stuck',    // show = 一直显示答案跟着打；stuck = 卡住几秒先出；off = 连错两次才出
+  v: 2,             // 设置版本：2 起默认字上注音
+  hint: 'show',     // show = 每个字上面一直有注音；stuck = 卡住几秒先出；off = 连错两次才出
   source: 'auto',   // auto = 自动针对弱项；finals = 指定韵母；text = 自订文字
   finals: [],
   text: '',
   voice: 'off',     // off / word = 每个词打完读 / line = 整句打完读
 };
 export const ROUNDS = [['n5', '5 句'], ['n8', '8 句'], ['n15', '15 句'], ['t60', '1 分钟'], ['t180', '3 分钟']];
-export const flowPrefs = (state) => ({ ...DEFAULT_PREFS, ...state.settings.flow });
+export function flowPrefs(state) {
+  const saved = state.settings.flow;
+  const prefs = { ...DEFAULT_PREFS, ...saved };
+  // 旧设置里的「卡住先出」多半只是当时的默认值，升级时统一换成注音，之后再改会记住
+  return saved && saved.v !== 2 ? { ...prefs, v: 2, hint: 'show' } : prefs;
+}
 export const roundLimit = (round) => (round[0] === 't' ? Number(round.slice(1)) * 1000 : 0);
 export const roundSize = (round) => (round[0] === 't' ? 60 : Number(round.slice(1)));
 
